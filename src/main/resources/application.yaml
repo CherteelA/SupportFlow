@@ -1,3 +1,25 @@
 spring:
   application:
     name: SupportFlow
+  datasource:
+    url: jdbc:postgresql://localhost:5432/postgres
+    username: postgres
+    password: 2026
+server:
+  port: 8080
+
+app:
+  google:
+    table:
+      spreadsheet-id: 1qhZ23Ybfx73V3Dz_P35pad60x1KfnERv3Sk5NhF2MBA
+      json-path: /testtable-500409-550cc043817d.json
+
+mail:
+  imap:
+    host: imap.gmail.com
+    port: 993
+    username: praktikatest3@gmail.com
+    password: ${MAIL_PASSWORD}
+    protocol: imaps
+  poll:
+    interval: 120000
