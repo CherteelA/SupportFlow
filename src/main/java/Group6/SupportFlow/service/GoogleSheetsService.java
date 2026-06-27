@@ -48,7 +48,7 @@ public class GoogleSheetsService {
     }
 
 
-    public void addRow(RecordDTO recordDTO) throws GeneralSecurityException, IOException {
+    public int addRow(RecordDTO recordDTO) throws GeneralSecurityException, IOException {
         log.debug("try to add row, where title = {}, Method addRow", recordDTO.getTitle());
 
 
@@ -93,6 +93,7 @@ public class GoogleSheetsService {
                 .execute();
 
         log.debug("new string was added, where title = {}, Method addRow", recordDTO.getTitle());
+        return nextId;
     }
 
 }

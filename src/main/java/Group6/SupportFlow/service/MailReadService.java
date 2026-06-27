@@ -1,6 +1,7 @@
 package Group6.SupportFlow.service;
 
 import Group6.SupportFlow.DTO.NewMessageDTO;
+import jakarta.annotation.PostConstruct;
 import jakarta.mail.*;
 import jakarta.mail.internet.MimeMessage;
 import jakarta.mail.search.FlagTerm;
@@ -33,43 +34,66 @@ public class MailReadService {
         this.password = password;
     }
 
-    @Scheduled(fixedRate = 120000)
-    public void checkMail() {
-        log.info("Find new messages");
-        log.debug("Search new messages, Method checkMail");
+    private Session mailSession;
+
+    @PostConstruct
+    public void init() {
         Properties props = new Properties();
         props.put("mail.store.protocol", "imaps");
         props.put("mail.imap.host", host);
         props.put("mail.imap.port", "993");
         props.put("mail.imap.ssl.enable", "true");
 
+        props.put("mail.imaps.connectiontimeout", "10000");
+        props.put("mail.imaps.timeout", "10000");
+        props.put("mail.imaps.ssl.protocols", "TLSv1.2");
+        this.mailSession = Session.getInstance(props);
+    }
+
+
+    @Scheduled(fixedRate = 120000)
+    public void checkMail() {
+        log.info("Checking for new messages...");
+        Store store = null;
+        Folder inbox = null;
+
         try {
-            Session session = Session.getInstance(props);
-            Store store = session.getStore("imaps");
+            store = mailSession.getStore("imaps");
             store.connect(host, username, password);
 
-            Folder inbox = store.getFolder("INBOX");
+            inbox = store.getFolder("INBOX");
             inbox.open(Folder.READ_WRITE);
-
             Message[] messages = inbox.search(new FlagTerm(new Flags(Flags.Flag.SEEN), false));
-            if(messages != null){
-                log.info("Find {} messages", messages.length);
-            }
-            else{
-                log.info("Find 0 messages");
-            }
-            for (Message message : messages) {
-                processSingleMail(message);
-                message.setFlag(Flags.Flag.SEEN, true);
+            int count = (messages != null) ? messages.length : 0;
+            log.info("Found {} new messages", count);
+            if (messages != null) {
+                for (Message message : messages) {
+                    try {
+                        processSingleMail(message);
+                        message.setFlag(Flags.Flag.SEEN, true);
+                    } catch (Exception e) {
+                        log.error("Failed to process message from {}", message.getFrom()[0], e);
+                    }
+                }
             }
 
-            inbox.close(false);
-            store.close();
         } catch (Exception e) {
-            log.error("Error, Method checkMail");
-            e.printStackTrace();
+            log.error("Error during mail check: {}", e.getMessage());
+        } finally {
+            try {
+                if (inbox != null && inbox.isOpen()) {
+                    inbox.close(false);
+                }
+                if (store != null && store.isConnected()) {
+                    store.close();
+                }
+            } catch (Exception e) {
+                log.error("Error while closing mail resources", e);
+            }
         }
     }
+
+
 
     public void processSingleMail(Message message) throws Exception {
         log.debug("Start processSingleMail, message from {}", message.getFrom()[0]);
@@ -94,7 +118,7 @@ public class MailReadService {
         if (messageId == null){
             messageId = UUID.randomUUID().toString();
         }
-        eventPublisher.publishEvent(new NewMessageDTO(messageId, title, description));
+        eventPublisher.publishEvent(new NewMessageDTO(messageId, title, description, message.getFrom()[0].toString()));
     }
 
 

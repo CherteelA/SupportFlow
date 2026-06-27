@@ -1,5 +1,6 @@
 package Group6.SupportFlow.entity;
 
+import Group6.SupportFlow.DTO.NewMessageDTO;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -30,10 +31,29 @@ public class MessageEntity {
     @Column(name = "create_date")
     LocalDateTime createDate = LocalDateTime.now();
 
+    @Column(name = "google_sheets_status")
+    Boolean googleSheetsStatus = false;
 
-    public MessageEntity(String messageId, String title, String description) {
-        this.messageId = messageId;
-        this.title = title;
-        this.description = description;
+    @Column(name = "jira_status")
+    Boolean jiraStatus = false;
+
+    @Column(name = "telegram_status")
+    Boolean telegramStatus = false;
+
+    @Column(name = "answer_mail_status")
+    Boolean answerMailStatus = false;
+
+    Boolean error = false;
+
+    String email;
+
+
+    public static MessageEntity createFromNewMessageDTO(NewMessageDTO newMessageDTO){
+        MessageEntity newMessageEntity = new MessageEntity();
+        newMessageEntity.setMessageId(newMessageDTO.messageId());
+        newMessageEntity.setDescription(newMessageDTO.description());
+        newMessageEntity.setEmail(newMessageDTO.email());
+        newMessageEntity.setTitle(newMessageDTO.title());
+        return newMessageEntity;
     }
 }

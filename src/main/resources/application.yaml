@@ -13,6 +13,8 @@ app:
     table:
       spreadsheet-id: 1qhZ23Ybfx73V3Dz_P35pad60x1KfnERv3Sk5NhF2MBA
       json-path: /testtable-500409-550cc043817d.json
+  jira:
+    url: http://localhost:8080/api/mock/jira
 
 mail:
   imap:
