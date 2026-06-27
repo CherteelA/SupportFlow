@@ -47,6 +47,12 @@ public class MessageEntity {
 
     String email;
 
+    @Column(name = "appeal_id")
+    Integer appealId = null;
+
+    @Column(name = "jira_message_uri")
+    String jiraMessageUri = null;
+
 
     public static MessageEntity createFromNewMessageDTO(NewMessageDTO newMessageDTO){
         MessageEntity newMessageEntity = new MessageEntity();
