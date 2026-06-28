@@ -52,7 +52,7 @@ public class MailReadService {
     }
 
 
-    @Scheduled(fixedRate = 60000)
+    @Scheduled(fixedRate = 120000)
     public void checkMail() {
         log.info("Checking for new messages...");
         Store store = null;

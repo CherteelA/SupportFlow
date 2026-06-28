@@ -25,11 +25,15 @@ public class MessageService {
     private final MessageEntityRepository messageEntityRepository;
     private final JiraService jiraService;
     private final EmailReplyService emailReplyService;
-    public MessageService(GoogleSheetsService googleSheetsService, MessageEntityRepository messageEntityRepository, JiraService jiraService, EmailReplyService emailReplyService) {
+    private final TelegramService telegramService;
+
+
+    public MessageService(GoogleSheetsService googleSheetsService, MessageEntityRepository messageEntityRepository, JiraService jiraService, EmailReplyService emailReplyService, TelegramService telegramService) {
         this.googleSheetsService = googleSheetsService;
         this.messageEntityRepository = messageEntityRepository;
         this.jiraService = jiraService;
         this.emailReplyService = emailReplyService;
+        this.telegramService = telegramService;
     }
 
     @Async
@@ -56,18 +60,32 @@ public class MessageService {
             return;
         }
 
-        NewTelegramMessageDTO newTelegramMessageDTO = new NewTelegramMessageDTO(jiraRequestDTO.getId(),
-                                                                                jiraRequestDTO.getEmail(),
-                                                                                jiraRequestDTO.getTitle(),
-                                                                                messageEntity.getJiraMessageUri());
-
-        //todo telegram
-
+        sendToTelegram(messageEntity);
 
         sendReplyToUser(messageEntity);
 
-
         messageEntityRepository.save(messageEntity);
+    }
+
+
+    private void sendToTelegram(MessageEntity messageEntity){
+        NewTelegramMessageDTO newTelegramMessageDTO = new NewTelegramMessageDTO(messageEntity.getAppealId(),
+                messageEntity.getEmail(),
+                messageEntity.getTitle(),
+                messageEntity.getJiraMessageUri());
+
+        try {
+            telegramService.notify(newTelegramMessageDTO);
+            messageEntity.setTelegramStatus(true);
+        }
+        catch (Exception e){
+            messageEntity.setTelegramStatus(false);
+            log.error("Error in method sendToTelegram: {}\nMessageId = {}", e.getMessage(), messageEntity.getMessageId());
+            messageEntity.setError(true);
+            messageEntityRepository.save(messageEntity);
+        }
+
+
     }
 
 
@@ -146,15 +164,17 @@ public class MessageService {
             }
 
             if(!message.getTelegramStatus()){
-                NewTelegramMessageDTO newTelegramMessageDTO = new NewTelegramMessageDTO(message.getAppealId(),
-                        message.getEmail(),
-                        message.getTitle(),
-                        message.getJiraMessageUri());
-                //todo телеграм
+                sendToTelegram(message);
+                if(message.getTelegramStatus() == false){
+                    continue;
+                }
             }
 
             if(!message.getAnswerMailStatus()){
-                //todo письмо-ответ
+                sendReplyToUser(message);
+                if(message.getAnswerMailStatus() == false){
+                    continue;
+                }
             }
 
             message.setError(false);

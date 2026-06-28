@@ -30,6 +30,8 @@ app:
       json-path: /testtable-500409-550cc043817d.json
   jira:
     url: http://localhost:8080/api/mock/jira
+  telegram:
+    url: http://26.41.165.51:5000/notify
 
 mail:
   imap:
