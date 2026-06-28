@@ -28,5 +28,4 @@ public class JiraService {
             throw new RuntimeException("Jira integration failed: " + e.getMessage());
         }
     }
-
 }

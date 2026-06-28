@@ -7,6 +7,7 @@ import Group6.SupportFlow.DTO.RecordDTO;
 import Group6.SupportFlow.DTO.JiraRequestDTO;
 import Group6.SupportFlow.entity.MessageEntity;
 import Group6.SupportFlow.repository.MessageEntityRepository;
+import jakarta.mail.MessagingException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
@@ -23,10 +24,12 @@ public class MessageService {
     private final GoogleSheetsService googleSheetsService;
     private final MessageEntityRepository messageEntityRepository;
     private final JiraService jiraService;
-    public MessageService(GoogleSheetsService googleSheetsService, MessageEntityRepository messageEntityRepository, JiraService jiraService) {
+    private final EmailReplyService emailReplyService;
+    public MessageService(GoogleSheetsService googleSheetsService, MessageEntityRepository messageEntityRepository, JiraService jiraService, EmailReplyService emailReplyService) {
         this.googleSheetsService = googleSheetsService;
         this.messageEntityRepository = messageEntityRepository;
         this.jiraService = jiraService;
+        this.emailReplyService = emailReplyService;
     }
 
     @Async
@@ -42,14 +45,14 @@ public class MessageService {
         messageEntityRepository.save(messageEntity);
 
         sendToGoogleSheets(messageEntity);
-        if(messageEntity.getAppealId() == null){
+        if(messageEntity.getGoogleSheetsStatus() == false){
             return;
         }
 
         JiraRequestDTO jiraRequestDTO = JiraRequestDTO.createFromMessageEntity(messageEntity, messageEntity.getAppealId());
 
         sendJira(jiraRequestDTO, messageEntity);
-        if(messageEntity.getJiraMessageUri() == null){
+        if(messageEntity.getJiraStatus() == false){
             return;
         }
 
@@ -61,10 +64,27 @@ public class MessageService {
         //todo telegram
 
 
-        //todo письмо-ответ
+        sendReplyToUser(messageEntity);
 
 
         messageEntityRepository.save(messageEntity);
+    }
+
+
+    private void sendReplyToUser(MessageEntity messageEntity){
+
+        try {
+            emailReplyService.sendReply(messageEntity);
+            messageEntity.setAnswerMailStatus(true);
+        }
+        catch (MessagingException e){
+            messageEntity.setAnswerMailStatus(false);
+            log.error("Error in method sendReplyToUser: {}\nMessageId = {}", e.getMessage(), messageEntity.getMessageId());
+            messageEntity.setError(true);
+            messageEntityRepository.save(messageEntity);
+        }
+
+
     }
 
     private void sendJira(JiraRequestDTO jiraRequestDTO, MessageEntity messageEntity){
@@ -74,7 +94,8 @@ public class MessageService {
             messageEntity.setJiraMessageUri(jiraMessageUri);
         }
         catch (Exception e){
-            log.error("Error in method handleNewMessage: {}\nMessageId = {}", e.getMessage(), messageEntity.getMessageId());
+            messageEntity.setJiraStatus(false);
+            log.error("Error in method sendJira: {}\nMessageId = {}", e.getMessage(), messageEntity.getMessageId());
             messageEntity.setError(true);
             messageEntityRepository.save(messageEntity);
         }
@@ -89,7 +110,8 @@ public class MessageService {
             messageEntity.setAppealId(appealId);
         }
         catch (Exception e){
-            log.error("Error in method handleNewMessage: {}\nMessageId = {}", e.getMessage(), messageEntity.getMessageId());
+            messageEntity.setGoogleSheetsStatus(false);
+            log.error("Error in method sendToGoogleSheets: {}\nMessageId = {}", e.getMessage(), messageEntity.getMessageId());
             messageEntity.setError(true);
             messageEntityRepository.save(messageEntity);
         }
@@ -105,7 +127,7 @@ public class MessageService {
         for(var message : messages){
             if(!message.getGoogleSheetsStatus()){
                 sendToGoogleSheets(message);
-                if(message.getAppealId() == null){
+                if(message.getGoogleSheetsStatus() == false){
                     continue;
                 }
             }
@@ -118,7 +140,7 @@ public class MessageService {
 
                 JiraRequestDTO jiraRequestDTO = JiraRequestDTO.createFromMessageEntity(message, message.getAppealId());
                 sendJira(jiraRequestDTO, message);
-                if(message.getJiraMessageUri() == null){
+                if(message.getJiraStatus() == false){
                     continue;
                 }
             }

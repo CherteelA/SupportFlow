@@ -5,6 +5,21 @@ spring:
     url: jdbc:postgresql://localhost:5432/postgres
     username: postgres
     password: 2026
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: praktikatest3@gmail.com
+    password: ${MAIL_PASSWORD}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+        connectiontimeout: 5000
+        timeout: 5000
+        writetimeout: 5000
+
 server:
   port: 8080
 

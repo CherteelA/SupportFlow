@@ -3,6 +3,7 @@ package Group6.SupportFlow.service;
 import Group6.SupportFlow.DTO.NewMessageDTO;
 import jakarta.annotation.PostConstruct;
 import jakarta.mail.*;
+import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 import jakarta.mail.search.FlagTerm;
 import lombok.extern.slf4j.Slf4j;
@@ -51,7 +52,7 @@ public class MailReadService {
     }
 
 
-    @Scheduled(fixedRate = 120000)
+    @Scheduled(fixedRate = 60000)
     public void checkMail() {
         log.info("Checking for new messages...");
         Store store = null;
@@ -118,7 +119,7 @@ public class MailReadService {
         if (messageId == null){
             messageId = UUID.randomUUID().toString();
         }
-        eventPublisher.publishEvent(new NewMessageDTO(messageId, title, description, message.getFrom()[0].toString()));
+        eventPublisher.publishEvent(new NewMessageDTO(messageId, title, description, ((InternetAddress) message.getFrom()[0]).getAddress()));
     }
 
 
