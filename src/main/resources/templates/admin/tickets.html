@@ -10,6 +10,8 @@
         .table { background: white; border-radius: 10px; overflow: hidden; }
         .badge { font-weight: 500; }
         .jira-link { text-decoration: none; font-weight: bold; }
+        /* Добавляем фиолетовый цвет */
+        .bg-purple { background-color: #6f42c1 !important; color: white; }
     </style>
 </head>
 <body class="container mt-4">
@@ -18,7 +20,7 @@
     <h2>📋 Панель управления (Техподдержка)</h2>
 </div>
 
-<!-- БЛОК 1: Системные настройки -->
+<!-- БЛОК 1: Системные настройки (без изменений) -->
 <div class="card shadow-sm mb-4">
     <div class="card-body bg-light border-start border-warning border-4">
         <h5 class="card-title text-muted">⚙️ Глобальные настройки</h5>
@@ -61,7 +63,8 @@
                 <select name="ticketStatus" class="form-select">
                     <option value="">Все статусы</option>
                     <option value="NEW" th:selected="${currentTicketStatus == 'NEW'}">NEW</option>
-                    <option value="PROCESSED" th:selected="${currentTicketStatus == 'PROCESSED'}">DONE</option>
+                    <option value="DONE" th:selected="${currentTicketStatus == 'DONE'}">DONE</option>
+                    <option value="PROCESSING" th:selected="${currentTicketStatus == 'PROCESSING'}">PROCESSING</option>
                     <option value="ERROR" th:selected="${currentTicketStatus == 'ERROR'}">ERROR</option>
                     <option value="RETRYING" th:selected="${currentTicketStatus == 'RETRYING'}">RETRYING</option>
                 </select>
@@ -88,8 +91,8 @@
             <th>ID</th>
             <th>Дата</th>
             <th>Отправитель</th>
-            <th>Упавший сервис</th> <!-- Новая колонка -->
-            <th>Jira Link</th>   <!-- Вместо темы -->
+            <th>Упавший сервис</th>
+            <th>Jira Link</th>
             <th>Статус</th>
             <th>Действия</th>
         </tr>
@@ -100,10 +103,8 @@
             <td th:text="${#temporals.format(ticket.createdAt, 'dd.MM.yyyy HH:mm')}"></td>
             <td th:text="${ticket.senderEmail}"></td>
 
-            <!-- Отображение Message ID -->
             <td class="small text-muted" th:text="${ticket.getFailedService()?: 'Ошибок нет'}"></td>
 
-            <!-- Ссылка на Jira Mock -->
             <td>
                 <a th:href="@{'http://localhost:8080/api/mock/jira/' + ${ticket.id}}"
                    target="_blank"
@@ -113,12 +114,14 @@
             </td>
 
             <td>
-                    <span class="badge px-3 py-2"
-                          th:classappend="${ticket.status == 'PROCESSED' ? 'bg-success' :
-                                           (ticket.status == 'NEW' ? 'bg-primary' :
-                                           (ticket.status == 'RETRYING' ? 'bg-warning text-dark' : 'bg-danger'))}"
-                          th:text="${ticket.status}">
-                    </span>
+                <!-- ОБНОВЛЕННАЯ ЛОГИКА ЦВЕТОВ -->
+                <span class="badge px-3 py-2"
+                      th:classappend="${ticket.status.toString() == 'DONE' ? 'bg-success' :
+                                       (ticket.status.toString() == 'NEW' ? 'bg-primary' :
+                                       (ticket.status.toString() == 'PROCESSING' ? 'bg-purple' :
+                                       (ticket.status.toString() == 'RETRYING' ? 'bg-warning text-dark' : 'bg-danger')))}"
+                      th:text="${ticket.status}">
+                </span>
             </td>
             <td>
                 <a th:href="@{/admin/tickets/{id}/logs(id=${ticket.id})}" class="btn btn-sm btn-info text-white">📜 Логи</a>
@@ -131,7 +134,7 @@
     </table>
 </div>
 
-<!-- БЛОК 4: Пагинация -->
+<!-- БЛОК 4: Пагинация (без изменений) -->
 <nav th:if="${tickets.totalPages > 1}" class="mt-3">
     <ul class="pagination justify-content-center">
         <li class="page-item" th:classappend="${tickets.first} ? 'disabled'">

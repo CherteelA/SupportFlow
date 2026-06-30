@@ -75,7 +75,7 @@ public class MessageService {
         }
 
         sendReplyToUser(ticket);
-
+        ticket.setStatus(TicketStatus.DONE.toString());
         ticketRepository.save(ticket);
     }
 

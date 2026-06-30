@@ -23,12 +23,13 @@ _polling_task: asyncio.Task | None = None
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8",
+        extra="ignore")
 
     telegram_bot_token: str
     telegram_chat_id: str | None = None
     port: int = 5000
-
+    telegram_proxy: str | None = None
 
 class NotifyRequest(BaseModel):
     id: int
@@ -175,7 +176,7 @@ async def broadcast_message(text: str, settings: Settings) -> int:
         )
 
     sent_count = 0
-    async with httpx.AsyncClient(timeout=10.0) as client:
+    async with httpx.AsyncClient(timeout=10.0, proxy=settings.telegram_proxy) as client:
         for chat_id in chat_ids:
             success, error = await send_telegram_message_to_chat(
                 client, settings.telegram_bot_token, chat_id, text
@@ -247,7 +248,7 @@ async def poll_telegram_updates(settings: Settings) -> None:
     offset: int | None = None
     token = settings.telegram_bot_token
 
-    async with httpx.AsyncClient(timeout=40.0) as client:
+    async with httpx.AsyncClient(timeout=40.0, proxy=settings.telegram_proxy) as client:
         while True:
             try:
                 params: dict = {"timeout": 30}
