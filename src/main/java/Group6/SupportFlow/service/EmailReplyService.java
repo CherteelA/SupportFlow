@@ -1,6 +1,7 @@
 package Group6.SupportFlow.service;
 
-import Group6.SupportFlow.entity.MessageEntity;
+
+import Group6.SupportFlow.entity.Ticket;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import org.springframework.beans.factory.annotation.Value;
@@ -22,15 +23,15 @@ public class EmailReplyService {
         this.templateEngine = templateEngine;
     }
 
-    public void sendReply(MessageEntity messageEntity) throws MessagingException {
+    public void sendReply(Ticket messageEntity) throws MessagingException {
         MimeMessage message = mailSender.createMimeMessage();
         MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
 
         helper.setFrom(fromEmail);
-        helper.setTo(messageEntity.getEmail());
+        helper.setTo(messageEntity.getSenderEmail());
 
 
-        String subject = messageEntity.getTitle();
+        String subject = messageEntity.getSubject();
         if (!subject.toLowerCase().startsWith("re:")) {
             subject = "Re: " + subject;
         }

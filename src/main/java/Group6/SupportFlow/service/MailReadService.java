@@ -25,7 +25,6 @@ public class MailReadService {
     private final String host;
     private final String username;
     private final String password;
-
     public MailReadService(ApplicationEventPublisher eventPublisher, @Value("${mail.imap.host}") String host,
                            @Value("${mail.imap.username}")String username,
                            @Value("${mail.imap.password}")String password) {
@@ -52,7 +51,7 @@ public class MailReadService {
     }
 
 
-    @Scheduled(fixedRate = 120000)
+
     public void checkMail() {
         log.info("Checking for new messages...");
         Store store = null;
