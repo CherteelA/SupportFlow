@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Настройка шаблонов</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .var-name { font-family: monospace; color: #d63384; font-weight: bold; background: #f8f9fa; padding: 2px 5px; border-radius: 4px; }
+        .card-header { font-weight: bold; }
+    </style>
+</head>
+<body class="container mt-4">
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>🎨 Дизайн уведомлений</h2>
+    <a th:href="@{/admin/tickets}" class="btn btn-outline-secondary">← Вернуться к списку</a>
+</div>
+
+<div class="row">
+    <!-- ЛЕВАЯ КОЛОНКА: Шпаргалка по переменным -->
+    <div class="col-md-4">
+        <!-- Добавляем sticky-top и отступ сверху, чтобы блок не прилипал вплотную к краю браузера -->
+        <div class="sticky-top" style="top: 20px; z-index: 100;">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-dark text-white">📋 Справочник тегов</div>
+                <div class="card-body p-0">
+                    <table class="table table-sm table-hover mb-0">
+                        <tbody class="small">
+                        <tr><td><span class="var-name">{{id}}</span></td><td>ID обращения</td></tr>
+                        <tr><td><span class="var-name">{{mail}}</span></td><td>Email клиента</td></tr>
+                        <tr><td><span class="var-name">{{subject}}</span></td><td>Тема</td></tr>
+                        <tr><td><span class="var-name">{{body}}</span></td><td>Текст сообщения</td></tr>
+                        <tr><td><span class="var-name">{{status}}</span></td><td>Статус</td></tr>
+                        <tr><td><span class="var-name">{{date}}</span></td><td>Дата создания</td></tr>
+                        <tr><td><span class="var-name">{{service}}</span></td><td>Сервис</td></tr>
+                        <tr><td><span class="var-name">{{jiraUri}}</span></td><td>Ссылка на Jira</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="card-footer small text-muted">
+                    * Кликните на тег, чтобы скопировать
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ПРАВАЯ КОЛОНКА: Формы ввода -->
+    <div class="col-md-8">
+        <div th:if="${param.saved}" class="alert alert-success py-2 shadow-sm">✅ Сохранено</div>
+        <div th:if="${param.reseted}" class="alert alert-info py-2 shadow-sm">🔄 Шаблон сброшен до стандартного</div>
+
+        <form th:action="@{/admin/settings/templates/save}" method="post" id="templateForm">
+
+            <!-- Email Card -->
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <span>📧 Шаблон Email</span>
+                    <!-- Кнопка сброса для почты -->
+                    <button type="submit" th:formaction="@{/admin/settings/templates/reset}"
+                            name="templateKey" value="email_reply_template"
+                            class="btn btn-sm btn-light text-danger fw-bold"
+                            onclick="return confirm('Сбросить Email шаблон к стандартному?')">
+                        ↺ Сбросить
+                    </button>
+                </div>
+                <div class="card-body">
+                    <textarea name="email_template" class="form-control auto-expand"
+                              th:text="${currentEmailTemplate}"></textarea>
+                </div>
+            </div>
+
+            <!-- Telegram Card -->
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-info text-white d-flex justify-content-between align-items-center">
+                    <span>✈️ Шаблон Telegram</span>
+                    <!-- Кнопка сброса для ТГ -->
+                    <button type="submit" th:formaction="@{/admin/settings/templates/reset}"
+                            name="templateKey" value="telegram_template"
+                            class="btn btn-sm btn-light text-danger fw-bold"
+                            onclick="return confirm('Сбросить Telegram шаблон к стандартному?')">
+                        ↺ Сбросить
+                    </button>
+                </div>
+                <div class="card-body">
+                    <textarea name="tg_template" class="form-control auto-expand"
+                              th:text="${currentTgTemplate}"></textarea>
+                </div>
+            </div>
+
+            <div class="d-grid">
+                <button type="submit" class="btn btn-success btn-lg shadow">💾 Сохранить все изменения</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<br><br>
+<script>
+    // Функция для подстройки высоты
+    function autoExpand(field) {
+        // Сбрасываем высоту, чтобы она пересчиталась при удалении текста
+        field.style.height = 'inherit';
+
+        // Вычисляем новую высоту на основе scrollHeight
+        const computed = window.getComputedStyle(field);
+        const height = field.scrollHeight +
+            parseInt(computed.getPropertyValue('border-top-width'), 10) +
+            parseInt(computed.getPropertyValue('border-bottom-width'), 10);
+
+        field.style.height = height + 'px';
+    }
+
+    // Применяем ко всем полям с классом auto-expand при загрузке страницы
+    document.querySelectorAll('.auto-expand').forEach(field => {
+        // Вызываем один раз сразу, чтобы поля раскрылись под текущий текст из БД
+        autoExpand(field);
+
+        // Вешаем событие на ввод текста, чтобы поле росло в процессе печати
+        field.addEventListener('input', function() {
+            autoExpand(this);
+        });
+    });
+    document.querySelectorAll('.var-name').forEach(tag => {
+        tag.style.cursor = 'pointer'; // делаем курсор ручкой
+        tag.addEventListener('click', function() {
+            const text = this.innerText;
+            navigator.clipboard.writeText(text).then(() => {
+                // Маленький визуальный эффект при клике
+                const originalBg = this.style.backgroundColor;
+                this.style.backgroundColor = '#28a745';
+                this.style.color = 'white';
+                setTimeout(() => {
+                    this.style.backgroundColor = originalBg;
+                    this.style.color = '#d63384';
+                }, 500);
+            });
+        });
+    });
+</script>
+</body>
+</html>

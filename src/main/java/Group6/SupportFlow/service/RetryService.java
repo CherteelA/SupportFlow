@@ -5,6 +5,7 @@ import Group6.SupportFlow.entity.Ticket;
 import Group6.SupportFlow.entity.TicketStatus;
 import Group6.SupportFlow.repository.TicketRepository;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,9 +15,11 @@ public class RetryService {
 
     private final TicketRepository ticketRepository;
     private final MessageService messageService;
-    public RetryService(TicketRepository ticketRepository, MessageService messageService) {
+    private final SimpMessagingTemplate messagingTemplate;
+    public RetryService(TicketRepository ticketRepository, MessageService messageService, SimpMessagingTemplate messagingTemplate) {
         this.ticketRepository = ticketRepository;
         this.messageService = messageService;
+        this.messagingTemplate = messagingTemplate;
     }
 
     @Transactional
@@ -31,6 +34,7 @@ public class RetryService {
                 ticket.setStatus(TicketStatus.DONE.toString());
             }
             ticketRepository.save(ticket);
+            messagingTemplate.convertAndSend("/topic/new-ticket", "update");
         } catch (Exception e) {
             log.error("Failed to retry ticket {}", ticketId, e);
         }

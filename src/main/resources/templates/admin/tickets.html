@@ -22,21 +22,44 @@
 
 <!-- БЛОК 1: Системные настройки (без изменений) -->
 <div class="card shadow-sm mb-4">
-    <div class="card-body bg-light border-start border-warning border-4">
-        <h5 class="card-title text-muted">⚙️ Глобальные настройки</h5>
+    <div class="card-body bg-light border-start border-warning border-4 shadow-sm">
+        <!-- Верхняя часть: Заголовок и Кнопка перехода -->
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="card-title text-muted mb-0">
+                <i class="bi bi-gear-fill me-1"></i> Глобальные настройки
+            </h5>
+            <a th:href="@{/admin/settings/templates}" class="btn btn-sm btn-outline-primary shadow-sm">
+                🎨 Настроить шаблоны уведомлений
+            </a>
+        </div>
+
+        <hr class="text-muted opacity-25">
+
+        <!-- Нижняя часть: Форма настроек -->
         <form th:action="@{/admin/settings}" method="post" class="row g-3 align-items-center">
             <div class="col-auto">
-                <label class="col-form-label">Интервал опроса почты (мс):</label>
+                <label class="form-label text-secondary mb-0">Интервал опроса почты:</label>
             </div>
+
             <div class="col-auto">
-                <input type="number" name="setting_mail_check_interval"
-                       class="form-control"
-                       th:value="${currentInterval}"
-                       required>
+                <div class="input-group input-group-sm" style="width: 160px;">
+                    <input type="number" name="setting_mail_check_interval"
+                           class="form-control"
+                           th:value="${currentInterval}"
+                           required>
+                    <span class="input-group-text">сек.</span>
+                </div>
             </div>
+
             <div class="col-auto">
-                <button type="submit" class="btn btn-warning">Обновить</button>
-                <span class="text-success ms-2 small" th:if="${param.saved}">✔ Сохранено</span>
+                <button type="submit" class="btn btn-sm btn-warning fw-bold px-3 shadow-sm">
+                    Обновить
+                </button>
+
+                <!-- Индикация сохранения -->
+                <span class="text-success ms-2 small fw-bold" th:if="${param.saved}">
+                <i class="bi bi-check-circle-fill"></i> Сохранено
+            </span>
             </div>
         </form>
     </div>
@@ -156,5 +179,38 @@
 </nav>
 
 <br><br>
+<!-- Подключаем библиотеки -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sockjs-client/1.5.1/sockjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+
+<script>
+    function connect() {
+        // Подключаемся к эндпоинту, который создали в конфиге
+        var socket = new SockJS('/ws-tickets');
+        var stompClient = Stomp.over(socket);
+
+        // Отключаем лишние логи в консоли (по желанию)
+        stompClient.debug = null;
+
+        stompClient.connect({}, function (frame) {
+            console.log('Connected to WebSocket');
+
+            // Подписываемся на канал обновлений
+            stompClient.subscribe('/topic/new-ticket', function (message) {
+                // Если пришло сообщение — просто перезагружаем страницу
+                // Либо можно сделать более умное обновление через AJAX
+                console.log('New ticket received! Reloading...');
+                window.location.reload();
+            });
+        }, function(error) {
+            // Если связь оборвалась — пробуем переподключиться через 5 секунд
+            console.log('STOMP error ' + error);
+            setTimeout(connect, 5000);
+        });
+    }
+
+    // Запускаем подключение
+    connect();
+</script>
 </body>
 </html>

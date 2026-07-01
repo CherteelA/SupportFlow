@@ -39,6 +39,9 @@ public class GoogleSheetsService {
         log.debug("try to get Sheets, Method getSheetsService");
         InputStream in = GoogleSheetsService.class.getResourceAsStream(jsonPath);
 
+        if(in == null){
+            throw new NullPointerException("Google Agent json file not found");
+        }
         GoogleCredentials googleCredentials = GoogleCredentials.fromStream(in)
                 .createScoped(Collections.singleton(SheetsScopes.SPREADSHEETS));
 

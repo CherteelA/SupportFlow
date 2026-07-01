@@ -93,8 +93,6 @@ public class MailReadService {
         }
     }
 
-
-
     public void processSingleMail(Message message) throws Exception {
         log.debug("Start processSingleMail, message from {}", message.getFrom()[0]);
         String description = getTextFromMessage(message);

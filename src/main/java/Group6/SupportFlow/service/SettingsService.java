@@ -57,4 +57,10 @@ public class SettingsService {
         }
     }
 
+
+    @Transactional
+    public void deleteSetting(String key) {
+        settingRepository.findBySettingKey(key).ifPresent(settingRepository::delete);
+    }
+
 }

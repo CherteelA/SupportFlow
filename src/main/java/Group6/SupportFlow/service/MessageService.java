@@ -1,8 +1,6 @@
 package Group6.SupportFlow.service;
 
-
 import Group6.SupportFlow.DTO.NewMessageDTO;
-import Group6.SupportFlow.DTO.NewTelegramMessageDTO;
 import Group6.SupportFlow.DTO.RecordDTO;
 import Group6.SupportFlow.DTO.JiraRequestDTO;
 import Group6.SupportFlow.entity.IntegrationLog;
@@ -16,9 +14,9 @@ import Group6.SupportFlow.repository.TicketRepository;
 import jakarta.mail.MessagingException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
-
 
 @Slf4j
 @Service
@@ -29,16 +27,16 @@ public class MessageService {
     private final TelegramService telegramService;
     private final IntegrationLogRepository integrationLogRepository;
     private final TicketRepository ticketRepository;
-
-
+    private final SimpMessagingTemplate messagingTemplate;
     public MessageService(GoogleSheetsService googleSheetsService, JiraService jiraService, EmailReplyService emailReplyService, TelegramService telegramService,
-                          IntegrationLogRepository integrationLogRepository, TicketRepository ticketRepository) {
+                          IntegrationLogRepository integrationLogRepository, TicketRepository ticketRepository, SimpMessagingTemplate messagingTemplate) {
         this.googleSheetsService = googleSheetsService;
         this.integrationLogRepository = integrationLogRepository;
         this.ticketRepository = ticketRepository;
         this.jiraService = jiraService;
         this.emailReplyService = emailReplyService;
         this.telegramService = telegramService;
+        this.messagingTemplate = messagingTemplate;
     }
 
     @Async
@@ -72,17 +70,12 @@ public class MessageService {
         sendReplyToUser(ticket);
         ticket.setStatus(TicketStatus.DONE.toString());
         ticketRepository.save(ticket);
+        messagingTemplate.convertAndSend("/topic/new-ticket", "update");
     }
 
-
     public void sendToTelegram(Ticket ticket){
-        NewTelegramMessageDTO newTelegramMessageDTO = new NewTelegramMessageDTO(ticket.getAppealId(),
-                ticket.getSenderEmail(),
-                ticket.getSubject(),
-                ticket.getJiraUri());
-
         try {
-            telegramService.notify(newTelegramMessageDTO);
+            telegramService.notify(ticket);
             IntegrationLog integrationLog = new IntegrationLog(ticket, "Telegram", TicketStatus.DONE.toString(), "");
             integrationLogRepository.save(integrationLog);
             ticket.setFailedService(null);
@@ -94,11 +87,9 @@ public class MessageService {
             ticket.setStatus(TicketStatus.ERROR.toString());
             ticket.setFailedService(Services.Telegram.toString());
             ticketRepository.save(ticket);
+            messagingTemplate.convertAndSend("/topic/new-ticket", "update");
         }
-
-
     }
-
 
     public void sendReplyToUser(Ticket ticket){
         try {
@@ -114,6 +105,7 @@ public class MessageService {
             ticket.setStatus(TicketStatus.ERROR.toString());
             ticket.setFailedService(Services.SMTP.toString());
             ticketRepository.save(ticket);
+            messagingTemplate.convertAndSend("/topic/new-ticket", "update");
         }
     }
 
@@ -133,6 +125,7 @@ public class MessageService {
                 ticket.setStatus(TicketStatus.ERROR.toString());
                 ticket.setFailedService(Services.Jira.toString());
                 ticketRepository.save(ticket);
+                messagingTemplate.convertAndSend("/topic/new-ticket", "update");
             }
         }
 
@@ -154,9 +147,10 @@ public class MessageService {
             ticket.setStatus(TicketStatus.ERROR.toString());
             ticket.setFailedService(Services.GoogleSheets.toString());
             ticketRepository.save(ticket);
+            messagingTemplate.convertAndSend("/topic/new-ticket", "update");
         }
     }
-//
+
 //    @Scheduled(fixedRate = 600000)
 //    public void solveErrorMessages(){
 //        log.info("Search error messages...");
@@ -166,9 +160,5 @@ public class MessageService {
 //            messageService.retryTicketAsync(id);
 //        }
 //    }
-
-
-
-
 }
 

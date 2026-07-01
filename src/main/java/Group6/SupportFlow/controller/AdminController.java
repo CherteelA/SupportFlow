@@ -60,6 +60,8 @@ public class AdminController {
         model.addAttribute("currentFailedService", failedService);
         model.addAttribute("currentTicketStatus", ticketStatus);
         model.addAttribute("currentDate", date);
+        model.addAttribute("currentEmailTemplate", settingsService.getSettingValue("email_reply_template", ""));
+        model.addAttribute("currentTgTemplate", settingsService.getSettingValue("telegram_template", ""));
 
         model.addAttribute("currentInterval", settingsService.getMailCheckInterval());
         return "admin/tickets";
@@ -96,5 +98,53 @@ public class AdminController {
 
         settingsService.updateSettings(settingsToSave);
         return "redirect:/admin/tickets";
+    }
+
+
+    @GetMapping("/settings/templates")
+    public String editTemplates(Model model) {
+
+        String defaultHtml = """
+                <body>
+                <div class="container">
+                    <p class="header">Здравствуйте!</p>
+                    <p>Ваше обращение <span class="ticket-number">№{{id}}</span> взято в работу.</p>
+                    <p>Мы свяжемся с вами в течение <strong>24 часов</strong>.</p>
+                
+                    <div class="footer">
+                        С уважением,<br>
+                        Команда технической поддержки
+                    </div>
+                </div>
+                </body>
+                </html>
+                """;
+        String defaultText = "Поступило новое обращение №{{id}} от {{mail}}.\nТема {{subject}}.\nСсылка на Jira: {{jiraUri}}";
+
+        String emailTemplate = settingsService.getSettingValue("email_reply_template", defaultHtml);
+        String tgTemplate = settingsService.getSettingValue("telegram_template", defaultText);
+
+        model.addAttribute("currentEmailTemplate", emailTemplate);
+        model.addAttribute("currentTgTemplate", tgTemplate);
+
+        return "admin/templates";
+    }
+
+    // Сохранение (используем уже существующий механизм в SettingsService)
+    @PostMapping("/settings/templates/save")
+    public String saveTemplates(@RequestParam String email_template,
+                                @RequestParam String tg_template) {
+        Map<String, String> settings = new HashMap<>();
+        settings.put("email_reply_template", email_template);
+        settings.put("telegram_template", tg_template);
+
+        settingsService.updateSettings(settings);
+        return "redirect:/admin/settings/templates?saved=true";
+    }
+
+    @PostMapping("/settings/templates/reset")
+    public String resetTemplate(@RequestParam String templateKey) {
+        settingsService.deleteSetting(templateKey);
+        return "redirect:/admin/settings/templates?reseted=true";
     }
 }
