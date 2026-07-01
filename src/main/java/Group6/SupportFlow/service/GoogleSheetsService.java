@@ -26,15 +26,16 @@ import java.util.List;
 public class GoogleSheetsService {
     private final String spreadsheetId;
     private final String jsonPath;
-
+    private final Sheets sheets;
     public GoogleSheetsService(
             @Value("${app.google.table.spreadsheet-id}") String spreadsheetId,
-            @Value("${app.google.table.json-path}") String jsonPath) {
+            @Value("${app.google.table.json-path}") String jsonPath) throws GeneralSecurityException, IOException {
         this.spreadsheetId = spreadsheetId;
         this.jsonPath = jsonPath;
+        this.sheets = createSheetsService();
     }
 
-    public Sheets getSheetsService() throws IOException, GeneralSecurityException {
+    private Sheets createSheetsService() throws IOException, GeneralSecurityException {
         log.debug("try to get Sheets, Method getSheetsService");
         InputStream in = GoogleSheetsService.class.getResourceAsStream(jsonPath);
 
@@ -48,12 +49,8 @@ public class GoogleSheetsService {
     }
 
 
-    public int addRow(RecordDTO recordDTO) throws GeneralSecurityException, IOException {
+    public synchronized int addRow(RecordDTO recordDTO) throws IOException {
         log.debug("try to add row, where title = {}, Method addRow", recordDTO.getTitle());
-
-
-        Sheets sheets = getSheetsService();
-
 
         String rangeA = "Лист1!A:A";
         ValueRange response = sheets.spreadsheets().values()

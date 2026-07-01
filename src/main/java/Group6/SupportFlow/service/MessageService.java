@@ -15,14 +15,10 @@ import Group6.SupportFlow.repository.IntegrationLogRepository;
 import Group6.SupportFlow.repository.TicketRepository;
 import jakarta.mail.MessagingException;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
-import java.io.IOException;
-import java.security.GeneralSecurityException;
 
 @Slf4j
 @Service
@@ -47,7 +43,7 @@ public class MessageService {
 
     @Async
     @EventListener
-    public void handleNewMessage(NewMessageDTO newMessageDTO) throws GeneralSecurityException, IOException {
+    public void handleNewMessage(NewMessageDTO newMessageDTO){
         log.debug("Start method handleNewMessage, MessageId = {}", newMessageDTO.messageId());
         Ticket ticket = Ticket.createTicketFromNewMessageDTO(newMessageDTO);
 
@@ -63,7 +59,6 @@ public class MessageService {
         }
 
         JiraRequestDTO jiraRequestDTO = JiraRequestDTO.createFromTicket(ticket);
-
         sendJira(jiraRequestDTO, ticket);
         if(ticket.getStatus().equals(TicketStatus.ERROR.toString()) ){
             return;
