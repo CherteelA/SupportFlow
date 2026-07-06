@@ -30,12 +30,15 @@ class Settings(BaseSettings):
     telegram_chat_id: str | None = None
     port: int = 5000
     telegram_proxy: str | None = None
+    spring_app_url: str
 
 class NotifyRequest(BaseModel):
+    ticketId: int
     id: int
     email: str
     title: str
     jiraUri: str
+    text: str | None = None
 
 
 def get_settings() -> Settings:
@@ -90,12 +93,22 @@ async def init_chats(settings: Settings) -> None:
 
 
 def format_message(payload: NotifyRequest) -> str:
+    if payload.text:
+        return payload.text
     return (
         f"Новое обращение #{payload.id}\n"
         f"Тема: {payload.title}\n"
         f"От: {payload.email}\n"
         f"Jira: {payload.jiraUri}"
     )
+
+
+def _take_in_work_keyboard(ticket_id: int) -> dict:
+    return {
+        "inline_keyboard": [[
+            {"text": "Взято в работу", "callback_data": f"take:{ticket_id}"}
+        ]]
+    }
 
 
 def _is_group_chat(chat: dict) -> bool:
@@ -142,13 +155,14 @@ async def send_telegram_message_to_chat(
     token: str,
     chat_id: int,
     text: str,
+    ticket_id: int | None = None,
 ) -> tuple[bool, str | None]:
     url = f"{TELEGRAM_API_BASE.format(token=token)}/sendMessage"
+    body: dict = {"chat_id": chat_id, "text": text}
+    if ticket_id is not None:
+        body["reply_markup"] = _take_in_work_keyboard(ticket_id)
     try:
-        response = await client.post(
-            url,
-            json={"chat_id": chat_id, "text": text},
-        )
+        response = await client.post(url, json=body)
     except httpx.RequestError:
         return False, "request_failed"
 
@@ -167,7 +181,8 @@ async def send_telegram_message_to_chat(
     return False, description
 
 
-async def broadcast_message(text: str, settings: Settings) -> int:
+async def broadcast_message(payload: NotifyRequest, settings: Settings) -> int:
+    text = format_message(payload)
     chat_ids = await load_chats()
     if not chat_ids:
         raise HTTPException(
@@ -179,7 +194,7 @@ async def broadcast_message(text: str, settings: Settings) -> int:
     async with httpx.AsyncClient(timeout=10.0, proxy=settings.telegram_proxy) as client:
         for chat_id in chat_ids:
             success, error = await send_telegram_message_to_chat(
-                client, settings.telegram_bot_token, chat_id, text
+                client, settings.telegram_bot_token, chat_id, text, payload.ticketId
             )
             if success:
                 sent_count += 1
@@ -237,11 +252,84 @@ def _handle_start_command(update: dict) -> None:
         asyncio.create_task(add_chat(int(chat_id)))
 
 
+async def _handle_callback_query(update: dict, settings: Settings) -> None:
+    callback = update.get("callback_query")
+    if not callback:
+        return
+
+    data = callback.get("data") or ""
+    callback_id = callback.get("id")
+
+
+    if data.startswith("done:"):
+        try:
+            async with httpx.AsyncClient(timeout=5.0, proxy=settings.telegram_proxy) as client:
+                await _telegram_api(client, settings.telegram_bot_token, "answerCallbackQuery",
+                    json_body={"callback_query_id": callback_id, "text": "Уже обработано"})
+        except Exception:
+            pass
+        return
+
+    if not data.startswith("take:"):
+        return
+
+    ticket_id = data.split(":", 1)[1]
+    spring_url = settings.spring_app_url.rstrip("/")
+
+    try:
+
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            response = await client.post(f"{spring_url}/api/tickets/{ticket_id}/take-in-work")
+
+            if response.status_code == 200:
+                answer_text = "Письмо отправлено пользователю"
+                show_alert = False
+
+
+                message = callback.get("message", {})
+                chat_id = message.get("chat", {}).get("id")
+                message_id = message.get("message_id")
+
+                if chat_id and message_id:
+                    try:
+                        async with httpx.AsyncClient(timeout=10.0, proxy=settings.telegram_proxy) as tg_client:
+                            await _telegram_api(tg_client, settings.telegram_bot_token, "editMessageText",
+                                json_body={
+                                    "chat_id": chat_id,
+                                    "message_id": message_id,
+                                    "text": message.get("text", ""),
+                                    "reply_markup": {
+                                        "inline_keyboard": [[{"text": "✅ Отправлено", "callback_data": f"done:{ticket_id}"}]]
+                                    },
+                                })
+                    except HTTPException as e:
+                        if "message is not modified" in str(e.detail).lower():
+                            pass
+                        else:
+                            print(f"Ошибка обновления кнопки: {e}")
+            else:
+                answer_text = "Ошибка на сервере Spring"
+                show_alert = True
+        try:
+            async with httpx.AsyncClient(timeout=10.0, proxy=settings.telegram_proxy) as tg_client:
+                await _telegram_api(tg_client, settings.telegram_bot_token, "answerCallbackQuery",
+                    json_body={
+                        "callback_query_id": callback_id,
+                        "text": answer_text,
+                        "show_alert": show_alert,
+                    })
+        except Exception:
+            pass
+
+    except Exception as e:
+        print(f"Общая ошибка обработки кнопки: {e}")
 def _process_update(update: dict) -> None:
     if "my_chat_member" in update:
         _handle_my_chat_member(update)
     if "message" in update:
         _handle_start_command(update)
+    if "callback_query" in update:
+        asyncio.create_task(_handle_callback_query(update, get_settings()))
 
 
 async def poll_telegram_updates(settings: Settings) -> None:
@@ -300,5 +388,9 @@ async def list_chats() -> dict:
 @app.post("/notify")
 async def notify(payload: NotifyRequest) -> dict:
     settings = get_settings()
-    sent_count = await broadcast_message(format_message(payload), settings)
-    return {"status": "sent", "sent_to": sent_count}
+    sent_count = await broadcast_message(payload, settings)
+    return {
+            "status": "success",
+            "sent_to_count": sent_count,
+            "details": f"Message delivered to {sent_count} chats"
+        }

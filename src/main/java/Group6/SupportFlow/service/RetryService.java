@@ -31,7 +31,7 @@ public class RetryService {
         try {
             retryTicket(ticket);
             if (ticket.getFailedService() == null) {
-                ticket.setStatus(TicketStatus.DONE.toString());
+                ticket.setStatus(TicketStatus.NEW.toString());
             }
             ticketRepository.save(ticket);
             messagingTemplate.convertAndSend("/topic/new-ticket", "update");
@@ -60,13 +60,6 @@ public class RetryService {
                 messageService.sendToTelegram(ticket);
                 if(ticket.getFailedService() != null){
                     ticket.setFailedService("Telegram");
-                    break;
-                }
-            }
-            case "SMTP":{
-                messageService.sendReplyToUser(ticket);
-                if(ticket.getFailedService() != null){
-                    ticket.setFailedService("SMTP");
                     break;
                 }
             }

@@ -23,18 +23,16 @@ import org.springframework.stereotype.Service;
 public class MessageService {
     private final GoogleSheetsService googleSheetsService;
     private final JiraService jiraService;
-    private final EmailReplyService emailReplyService;
     private final TelegramService telegramService;
     private final IntegrationLogRepository integrationLogRepository;
     private final TicketRepository ticketRepository;
     private final SimpMessagingTemplate messagingTemplate;
-    public MessageService(GoogleSheetsService googleSheetsService, JiraService jiraService, EmailReplyService emailReplyService, TelegramService telegramService,
+    public MessageService(GoogleSheetsService googleSheetsService, JiraService jiraService, TelegramService telegramService,
                           IntegrationLogRepository integrationLogRepository, TicketRepository ticketRepository, SimpMessagingTemplate messagingTemplate) {
         this.googleSheetsService = googleSheetsService;
         this.integrationLogRepository = integrationLogRepository;
         this.ticketRepository = ticketRepository;
         this.jiraService = jiraService;
-        this.emailReplyService = emailReplyService;
         this.telegramService = telegramService;
         this.messagingTemplate = messagingTemplate;
     }
@@ -66,9 +64,7 @@ public class MessageService {
         if(ticket.getStatus().equals(TicketStatus.ERROR.toString()) ){
             return;
         }
-
-        sendReplyToUser(ticket);
-        ticket.setStatus(TicketStatus.DONE.toString());
+        ticket.setStatus(TicketStatus.NEW.toString());
         ticketRepository.save(ticket);
         messagingTemplate.convertAndSend("/topic/new-ticket", "update");
     }
@@ -86,29 +82,12 @@ public class MessageService {
             log.error("Error in method sendToTelegram: {}\nMessageId = {}", e.getMessage(), ticket.getMessageId());
             ticket.setStatus(TicketStatus.ERROR.toString());
             ticket.setFailedService(Services.Telegram.toString());
+        }
+        finally {
             ticketRepository.save(ticket);
             messagingTemplate.convertAndSend("/topic/new-ticket", "update");
         }
     }
-
-    public void sendReplyToUser(Ticket ticket){
-        try {
-            emailReplyService.sendReply(ticket);
-            IntegrationLog integrationLog = new IntegrationLog(ticket, "SMTP", TicketStatus.DONE.toString(), "");
-            integrationLogRepository.save(integrationLog);
-            ticket.setFailedService(null);
-        }
-        catch (MessagingException e){
-            IntegrationLog integrationLog = new IntegrationLog(ticket, "SMTP", TicketStatus.ERROR.toString(), e.getMessage());
-            integrationLogRepository.save(integrationLog);
-            log.error("Error in method sendReplyToUser: {}\nMessageId = {}", e.getMessage(), ticket.getMessageId());
-            ticket.setStatus(TicketStatus.ERROR.toString());
-            ticket.setFailedService(Services.SMTP.toString());
-            ticketRepository.save(ticket);
-            messagingTemplate.convertAndSend("/topic/new-ticket", "update");
-        }
-    }
-
 
     public void sendJira(JiraRequestDTO jiraRequestDTO, Ticket ticket){
             try {
@@ -124,6 +103,9 @@ public class MessageService {
                 log.error("Error in method sendJira: {}\nMessageId = {}", e.getMessage(), ticket.getMessageId());
                 ticket.setStatus(TicketStatus.ERROR.toString());
                 ticket.setFailedService(Services.Jira.toString());
+
+            }
+            finally {
                 ticketRepository.save(ticket);
                 messagingTemplate.convertAndSend("/topic/new-ticket", "update");
             }
@@ -146,19 +128,11 @@ public class MessageService {
             log.error("Error in method sendToGoogleSheets: {}\nMessageId = {}", e.getMessage(), ticket.getMessageId());
             ticket.setStatus(TicketStatus.ERROR.toString());
             ticket.setFailedService(Services.GoogleSheets.toString());
+        }
+        finally {
             ticketRepository.save(ticket);
             messagingTemplate.convertAndSend("/topic/new-ticket", "update");
         }
     }
-
-//    @Scheduled(fixedRate = 600000)
-//    public void solveErrorMessages(){
-//        log.info("Search error messages...");
-//        List<Long> ticketIds =  ticketRepository.findErrorTicket();
-//        log.info("find {} error messages", ticketIds.size());
-//        for(var id : ticketIds){
-//            messageService.retryTicketAsync(id);
-//        }
-//    }
 }
 
