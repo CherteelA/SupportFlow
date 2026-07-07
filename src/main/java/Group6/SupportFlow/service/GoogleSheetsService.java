@@ -11,6 +11,8 @@ import com.google.auth.http.HttpCredentialsAdapter;
 import com.google.auth.oauth2.GoogleCredentials;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.ResourceLoader;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -27,17 +29,20 @@ public class GoogleSheetsService {
     private final String spreadsheetId;
     private final String jsonPath;
     private final Sheets sheets;
+    private final ResourceLoader resourceLoader;
     public GoogleSheetsService(
             @Value("${app.google.table.spreadsheet-id}") String spreadsheetId,
-            @Value("${app.google.table.json-path}") String jsonPath) throws GeneralSecurityException, IOException {
+            @Value("${app.google.table.json-path}") String jsonPath, ResourceLoader resourceLoader) throws GeneralSecurityException, IOException {
         this.spreadsheetId = spreadsheetId;
         this.jsonPath = jsonPath;
+        this.resourceLoader = resourceLoader;
         this.sheets = createSheetsService();
     }
 
     private Sheets createSheetsService() throws IOException, GeneralSecurityException {
         log.debug("try to get Sheets, Method getSheetsService");
-        InputStream in = GoogleSheetsService.class.getResourceAsStream(jsonPath);
+        Resource resource = resourceLoader.getResource(jsonPath);
+        InputStream in = resource.getInputStream();
 
         if(in == null){
             throw new NullPointerException("Google Agent json file not found");

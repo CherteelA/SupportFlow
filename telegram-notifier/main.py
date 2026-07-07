@@ -27,8 +27,7 @@ class Settings(BaseSettings):
         extra="ignore")
 
     telegram_bot_token: str
-    telegram_chat_id: str | None = None
-    port: int = 5000
+    telegram_port: int = 5000
     telegram_proxy: str | None = None
     spring_app_url: str
 
@@ -83,13 +82,11 @@ async def remove_chat(chat_id: int) -> None:
         _save_chats_to_file(_registered_chats)
 
 
-async def init_chats(settings: Settings) -> None:
+async def init_chats() -> None:
     async with _chats_lock:
         _registered_chats.clear()
         _registered_chats.update(_load_chats_from_file())
-        if settings.telegram_chat_id:
-            _registered_chats.add(int(settings.telegram_chat_id))
-            _save_chats_to_file(_registered_chats)
+
 
 
 def format_message(payload: NotifyRequest) -> str:
@@ -359,7 +356,7 @@ async def poll_telegram_updates(settings: Settings) -> None:
 async def lifespan(app: FastAPI):
     global _polling_task
     settings = get_settings()
-    await init_chats(settings)
+    await init_chats()
     _polling_task = asyncio.create_task(poll_telegram_updates(settings))
     yield
     if _polling_task is not None:

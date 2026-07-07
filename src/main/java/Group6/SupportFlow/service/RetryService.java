@@ -41,6 +41,9 @@ public class RetryService {
     }
 
     private void retryTicket(Ticket ticket){
+        if(ticket.getFailedService() == null){
+            return;
+        }
         switch (ticket.getFailedService()){
             case "GoogleSheets":{
                 messageService.sendToGoogleSheets(ticket);

@@ -12,7 +12,9 @@ import Group6.SupportFlow.repository.IntegrationLogRepository;
 
 import Group6.SupportFlow.repository.TicketRepository;
 import jakarta.mail.MessagingException;
+import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.context.event.EventListener;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.scheduling.annotation.Async;
@@ -27,14 +29,16 @@ public class MessageService {
     private final IntegrationLogRepository integrationLogRepository;
     private final TicketRepository ticketRepository;
     private final SimpMessagingTemplate messagingTemplate;
+    private final MessageService messageService;
     public MessageService(GoogleSheetsService googleSheetsService, JiraService jiraService, TelegramService telegramService,
-                          IntegrationLogRepository integrationLogRepository, TicketRepository ticketRepository, SimpMessagingTemplate messagingTemplate) {
+                          IntegrationLogRepository integrationLogRepository, TicketRepository ticketRepository, SimpMessagingTemplate messagingTemplate, @Lazy MessageService messageService) {
         this.googleSheetsService = googleSheetsService;
         this.integrationLogRepository = integrationLogRepository;
         this.ticketRepository = ticketRepository;
         this.jiraService = jiraService;
         this.telegramService = telegramService;
         this.messagingTemplate = messagingTemplate;
+        this.messageService = messageService;
     }
 
     @Async
@@ -49,18 +53,18 @@ public class MessageService {
         }
         ticketRepository.save(ticket);
 
-        sendToGoogleSheets(ticket);
+        messageService.sendToGoogleSheets(ticket);
         if(ticket.getStatus().equals(TicketStatus.ERROR.toString()) ){
             return;
         }
 
         JiraRequestDTO jiraRequestDTO = JiraRequestDTO.createFromTicket(ticket);
-        sendJira(jiraRequestDTO, ticket);
+        messageService.sendJira(jiraRequestDTO, ticket);
         if(ticket.getStatus().equals(TicketStatus.ERROR.toString()) ){
             return;
         }
 
-        sendToTelegram(ticket);
+        messageService.sendToTelegram(ticket);
         if(ticket.getStatus().equals(TicketStatus.ERROR.toString()) ){
             return;
         }
@@ -68,7 +72,7 @@ public class MessageService {
         ticketRepository.save(ticket);
         messagingTemplate.convertAndSend("/topic/new-ticket", "update");
     }
-
+    @Transactional
     public void sendToTelegram(Ticket ticket){
         try {
             telegramService.notify(ticket);
@@ -88,7 +92,7 @@ public class MessageService {
             messagingTemplate.convertAndSend("/topic/new-ticket", "update");
         }
     }
-
+    @Transactional
     public void sendJira(JiraRequestDTO jiraRequestDTO, Ticket ticket){
             try {
                 String jiraMessageUri = jiraService.createIssue(jiraRequestDTO);
@@ -111,7 +115,7 @@ public class MessageService {
             }
         }
 
-
+    @Transactional
     public void sendToGoogleSheets(Ticket ticket) {
         try {
             RecordDTO recordDTO = new RecordDTO(ticket.getSubject(), ticket.getBody(), ticket.getCreatedAt());
