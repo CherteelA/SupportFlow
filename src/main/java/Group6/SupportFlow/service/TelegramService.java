@@ -9,6 +9,7 @@ import Group6.SupportFlow.entity.TicketStatus;
 import Group6.SupportFlow.repository.IntegrationLogRepository;
 import Group6.SupportFlow.repository.TicketRepository;
 import jakarta.mail.MessagingException;
+import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -76,7 +77,7 @@ public class TelegramService {
         }
     }
 
-
+    @Transactional
     public synchronized ResponseEntity<Void> replyMail(Long id){
         log.info("Try send reply");
         Ticket ticket = ticketRepository.findById(id).orElse(null);

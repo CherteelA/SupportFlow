@@ -36,4 +36,4 @@ build/
 ### Custom ###
 /telegram-notifier/.env
 .env
-/src/main/resources/*.json
+**/resources/*.json
