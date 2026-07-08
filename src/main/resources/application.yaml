@@ -2,14 +2,14 @@ spring:
   application:
     name: SupportFlow
   datasource:
-    url: ${DB_URL}
-    username: ${DB_USERNAME}
-    password: ${DB_PASSWORD}
+    url: jdbc:postgresql://localhost:5432/postgres
+    username: postgres
+    password: 2026
   mail:
-    host: ${MAIL_GOOGLE_SERVER}
-    port: ${MAIL_SEND_PORT}
-    username: ${EMAIL}
-    password: ${MAIL_APP_PASSWORD}
+    host: smtp.gmail.com
+    port: 587
+    username: praktikatest3@gmail.com
+    password: opbgixpettvmriqr
     properties:
       mail:
         smtp:
@@ -21,22 +21,24 @@ spring:
         writetimeout: 5000
 
 server:
-  port: ${PORT}
+  port: 8080
 
 app:
   google:
     table:
-      spreadsheet-id: ${GOOGLE_SHEETS_ID_TABLE}
-      json-path: ${PATH_JSON_GOOGLE_AGENT}
+      spreadsheet-id: 1qhZ23Ybfx73V3Dz_P35pad60x1KfnERv3Sk5NhF2MBA
+      json-path: classpath:testtable-500409-550cc043817d.json
   jira:
-    url: ${JIRA_URL_MOCK}
+    url: http://localhost:8080/api/mock/jira
   telegram:
-    url: ${TELEGRAM_SERVICE_URL}
+    url: http://localhost:5000/notify
 
 mail:
   imap:
-    host: ${MAIL_READ_SERVER}
-    port: ${MAIL_READ_PORT}
-    username: ${EMAIL}
-    password: ${MAIL_APP_PASSWORD}
+    host: imap.gmail.com
+    port: 993
+    username: praktikatest3@gmail.com
+    password: opbgixpettvmriqr
     protocol: imaps
+  poll:
+    interval: 120000

@@ -17,6 +17,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestTemplate;
 
@@ -77,10 +78,10 @@ public class TelegramService {
         }
     }
 
-    @Transactional
-    public synchronized ResponseEntity<Void> replyMail(Long id){
+    @Transactional()
+    public ResponseEntity<Void> replyMail(Long id){
         log.info("Try send reply");
-        Ticket ticket = ticketRepository.findById(id).orElse(null);
+        Ticket ticket = ticketRepository.findByIdForUpdate(id).orElse(null);
         IntegrationLog integrationLog;
         if(ticket.getStatus().equals(TicketStatus.DONE.toString())){
             log.warn("Already sent");
