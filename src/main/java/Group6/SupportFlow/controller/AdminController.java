@@ -11,6 +11,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
@@ -27,17 +28,16 @@ public class AdminController {
     private final TicketRepository ticketRepository;
     private final IntegrationLogRepository logRepository;
     private final SettingsService settingsService;
-    private final MessageService messageService;
+
     private final RetryService retryService;
 
 
     public AdminController(TicketRepository ticketRepository,
                            IntegrationLogRepository logRepository,
-                           SettingsService settingsService, MessageService messageService, RetryService retryService) {
+                           SettingsService settingsService, RetryService retryService) {
         this.ticketRepository = ticketRepository;
         this.logRepository = logRepository;
         this.settingsService = settingsService;
-        this.messageService = messageService;
         this.retryService = retryService;
     }
 
@@ -55,8 +55,6 @@ public class AdminController {
         Page<Ticket> tickets = ticketRepository.findByFilters(fs, ts, date, PageRequest.of(page, 10, Sort.by("createdAt").descending()));
 
         model.addAttribute("tickets", tickets);
-
-        // Передаем текущие значения фильтров обратно в модель, чтобы они не сбрасывались в форме
         model.addAttribute("currentFailedService", failedService);
         model.addAttribute("currentTicketStatus", ticketStatus);
         model.addAttribute("currentDate", date);
@@ -67,7 +65,28 @@ public class AdminController {
         return "admin/tickets";
     }
 
-    // Отображение логов интеграций для конкретного тикета
+    @GetMapping("/tickets/fragment")
+    public String listTicketsFragment(@RequestParam(required = false) String failedService,
+                                      @RequestParam(required = false) String ticketStatus,
+                                      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                                      @RequestParam(defaultValue = "0") int page,
+                                      Model model) {
+
+        String fs = (failedService != null && !failedService.isEmpty()) ? failedService : null;
+        String ts = (ticketStatus != null && !ticketStatus.isEmpty()) ? ticketStatus : null;
+
+        Page<Ticket> tickets = ticketRepository.findByFilters(fs, ts, date,
+                PageRequest.of(page, 10, Sort.by("createdAt").descending()));
+
+        model.addAttribute("tickets", tickets);
+        model.addAttribute("currentFailedService", failedService);
+        model.addAttribute("currentTicketStatus", ticketStatus);
+        model.addAttribute("currentDate", date);
+        model.addAttribute("currentEmailTemplate", settingsService.getSettingValue("email_reply_template", ""));
+        model.addAttribute("currentTgTemplate", settingsService.getSettingValue("telegram_template", ""));
+        return "admin/tickets :: ticketTableContent";
+    }
+
     @GetMapping("/tickets/{id}/logs")
     public String viewLogs(@PathVariable Long id, Model model) {
         Ticket ticket = ticketRepository.findById(id).orElse(null);
@@ -78,11 +97,12 @@ public class AdminController {
         return "admin/logs";
     }
 
-    // Сброс статуса тикета для повторной обработки фоновым планировщиком
+
     @PostMapping("/tickets/{id}/retry")
-    public String retryTicket(@PathVariable Long id) {
+    @ResponseBody
+    public ResponseEntity<Void> retryTicket(@PathVariable Long id) {
         retryService.retryTicketAsync(id);
-        return "redirect:/admin/tickets/" + id + "/logs";
+        return ResponseEntity.ok().build();
     }
 
     // Сохранение измененных системных настроек в базу данных
@@ -130,7 +150,6 @@ public class AdminController {
         return "admin/templates";
     }
 
-    // Сохранение (используем уже существующий механизм в SettingsService)
     @PostMapping("/settings/templates/save")
     public String saveTemplates(@RequestParam String email_template,
                                 @RequestParam String tg_template) {
@@ -146,5 +165,17 @@ public class AdminController {
     public String resetTemplate(@RequestParam String templateKey) {
         settingsService.deleteSetting(templateKey);
         return "redirect:/admin/settings/templates?reseted=true";
+    }
+
+
+    @GetMapping("/tickets/{id}/logs/fragment")
+    public String viewLogsFragment(@PathVariable Long id, Model model) {
+        Ticket ticket = ticketRepository.findById(id).orElse(null);
+        List<IntegrationLog> logs = logRepository.findByTicketIdOrderByCreatedAtDesc(id);
+
+        model.addAttribute("ticket", ticket);
+        model.addAttribute("logs", logs);
+
+        return "admin/logs :: logsContent";
     }
 }

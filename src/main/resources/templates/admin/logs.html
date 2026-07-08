@@ -12,79 +12,109 @@
 <body class="container mt-4">
 <a href="/admin/tickets" class="btn btn-secondary mb-3">← Назад к списку</a>
 
-<div class="card mb-4 shadow-sm border-0 bg-light">
-  <div class="card-body">
-    <div class="d-flex justify-content-between align-items-start">
-      <h4 class="card-title">Тикет #<span th:text="${ticket.id}"></span></h4>
-      <!-- Цвет для главного статуса тикета в шапке -->
-      <span class="badge"
-            th:classappend="${ticket.status.toString() == 'DONE' ? 'bg-success' :
-                             (ticket.status.toString() == 'NEW' ? 'bg-primary' :
-                             (ticket.status.toString() == 'PROCESSING' ? 'bg-purple' : 'bg-danger'))}"
-            th:text="${ticket.status}"></span>
-    </div>
 
-    <div class="row">
-      <div class="col-12">
-        <p class="card-text"><strong>Appeal ID:</strong>
-          <span class="tech-id" th:text="${ticket.appealId != null ? ticket.appealId : 'N/A'}"></span>
-        </p>
-        <p class="card-text"><strong>Message ID:</strong>
-          <span class="tech-id" th:text="${ticket.messageId != null ? ticket.messageId : 'N/A'}"></span>
-        </p>
-        <hr>
-        <p class="card-text"><strong>От:</strong> <span th:text="${ticket.senderEmail}"></span></p>
-        <p class="card-text"><strong>Тема:</strong> <span th:text="${ticket.subject}"></span></p>
+<div id="main-logs-container" th:fragment="logsContent">
+
+  <div class="card mb-4 shadow-sm border-0 bg-light">
+    <div class="card-body">
+      <div class="d-flex justify-content-between align-items-start">
+        <h4 class="card-title">Тикет #<span th:text="${ticket.id}"></span></h4>
+        <span class="badge"
+              th:classappend="${ticket.status.toString() == 'DONE' ? 'bg-success' :
+                               (ticket.status.toString() == 'NEW' ? 'bg-primary' :
+                               (ticket.status.toString() == 'PROCESSING' ? 'bg-purple' :
+                               (ticket.status.toString() == 'RETRYING' ? 'bg-warning text-dark' : 'bg-danger')))}"
+              th:text="${ticket.status}"></span>
+      </div>
+      <div class="row">
+        <div class="col-12">
+          <p class="card-text"><strong>Appeal ID:</strong> <span class="tech-id" th:text="${ticket.appealId ?: 'N/A'}"></span></p>
+          <hr>
+          <p class="card-text"><strong>От:</strong> <span th:text="${ticket.senderEmail}"></span></p>
+          <p class="card-text"><strong>Тема:</strong> <span th:text="${ticket.subject}"></span></p>
+          <p class="card-text"><strong>Текст:</strong><br><span class="text-muted" style="white-space: pre-wrap;" th:text="${ticket.body}"></span></p>
+        </div>
       </div>
     </div>
-
-    <p class="card-text"><strong>Текст письма:</strong><br>
-      <span class="text-muted" style="white-space: pre-wrap;" th:text="${ticket.body}"></span>
-    </p>
   </div>
-</div>
 
-<!-- Кнопка повтора -->
-<div class="d-flex align-items-center mb-4">
-  <form method="post" th:action="@{/admin/tickets/{id}/retry(id=${ticket.id})}">
-    <button type="submit" class="btn btn-warning shadow-sm">
+  <!-- Кнопка повтора (AJAX) -->
+  <div class="d-flex align-items-center mb-4">
+    <button id="retryBtn" type="button" onclick="triggerRetry()" class="btn btn-warning shadow-sm">
       🔄 Повторить обработку
     </button>
-  </form>
-</div>
+  </div>
 
-<h4>📜 История интеграций</h4>
-<table class="table table-bordered table-hover shadow-sm bg-white">
-  <thead class="table-dark text-center">
-  <tr>
-    <th>Дата</th>
-    <th>Система</th>
-    <th>Статус</th>
-    <th>Сообщение об ошибке / Детали</th>
-  </tr>
-  </thead>
-  <tbody>
-  <tr th:each="log : ${logs}" class="text-center align-middle">
-    <td th:text="${#temporals.format(log.createdAt, 'dd.MM.yyyy HH:mm:ss')}"></td>
-    <td th:text="${log.systemName}"></td>
-    <td>
-      <!-- Логика цветов для таблицы истории логов -->
-      <span class="badge"
-            th:classappend="${log.status.toString() == 'SUCCESS' || log.status.toString() == 'DONE' ? 'bg-success' :
+  <h4>📜 История интеграций</h4>
+  <table class="table table-bordered table-hover shadow-sm bg-white">
+    <thead class="table-dark text-center">
+    <tr>
+      <th>Дата</th>
+      <th>Система</th>
+      <th>Статус</th>
+      <th>Детали</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="log : ${logs}" class="text-center align-middle">
+      <td th:text="${#temporals.format(log.createdAt, 'dd.MM.yyyy HH:mm:ss')}"></td>
+      <td th:text="${log.systemName}"></td>
+      <td>
+        <span class="badge"
+              th:classappend="${log.status.toString() == 'SUCCESS' || log.status.toString() == 'DONE' ? 'bg-success' :
                                (log.status.toString() == 'NEW' ? 'bg-primary' :
                                (log.status.toString() == 'PROCESSING' ? 'bg-purple' : 'bg-danger'))}"
-            th:text="${log.status}"></span>
-    </td>
-    <td class="text-start small"
-        th:classappend="${log.status.toString() == 'ERROR' || log.status.toString() == 'FAILURE' ? 'text-danger' : 'text-success'}"
-        th:text="${log.errorMessage != null ? log.errorMessage : 'Ок'}"></td>
-  </tr>
-  <tr th:if="${logs.isEmpty()}">
-    <td colspan="4" class="text-center p-3 text-muted">Логов обработки пока нет</td>
-  </tr>
-  </tbody>
-</table>
+              th:text="${log.status}"></span>
+      </td>
+      <td class="text-start small"
+          th:classappend="${log.status.toString() == 'ERROR' || log.status.toString() == 'FAILURE' ? 'text-danger' : 'text-success'}"
+          th:text="${log.errorMessage ?: 'Ок'}"></td>
+    </tr>
+    <tr th:if="${logs.isEmpty()}">
+      <td colspan="4" class="text-center p-3 text-muted">Логов нет</td>
+    </tr>
+    </tbody>
+  </table>
+</div>
 
-<br><br>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sockjs-client/1.5.1/sockjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+
+<script th:inline="javascript">
+  const ticketId = /*[[${ticket.id}]]*/ 0;
+
+  function connect() {
+    var socket = new SockJS('/ws-tickets');
+    var stompClient = Stomp.over(socket);
+    stompClient.debug = null;
+    stompClient.connect({}, function () {
+      stompClient.subscribe('/topic/new-ticket', function () {
+        refreshLogs();
+      });
+    });
+  }
+
+  function refreshLogs() {
+    fetch('/admin/tickets/' + ticketId + '/logs/fragment')
+            .then(res => res.text())
+            .then(html => {
+              document.getElementById('main-logs-container').innerHTML = html;
+            });
+  }
+
+  function triggerRetry() {
+    const btn = document.getElementById('retryBtn');
+    btn.disabled = true;
+    btn.innerText = '⌛ Запуск...';
+
+    fetch('/admin/tickets/' + ticketId + '/retry', { method: 'POST' })
+            .then(res => {
+              if (!res.ok) alert('Ошибка при запуске');
+            })
+            .catch(err => console.error(err));
+  }
+
+  connect();
+</script>
 </body>
 </html>

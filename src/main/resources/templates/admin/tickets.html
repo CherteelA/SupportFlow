@@ -120,7 +120,7 @@
             <th>Действия</th>
         </tr>
         </thead>
-        <tbody class="text-center align-middle">
+        <tbody id="ticketTableBody" th:fragment="ticketTableContent" class="text-center align-middle">
         <tr th:each="ticket : ${tickets.content}">
             <td th:text="${ticket.id}"></td>
             <td th:text="${#temporals.format(ticket.createdAt, 'dd.MM.yyyy HH:mm')}"></td>
@@ -185,31 +185,34 @@
 
 <script>
     function connect() {
-        // Подключаемся к эндпоинту, который создали в конфиге
         var socket = new SockJS('/ws-tickets');
         var stompClient = Stomp.over(socket);
-
-        // Отключаем лишние логи в консоли (по желанию)
         stompClient.debug = null;
 
         stompClient.connect({}, function (frame) {
-            console.log('Connected to WebSocket');
+            console.log('Connected');
 
-            // Подписываемся на канал обновлений
             stompClient.subscribe('/topic/new-ticket', function (message) {
-                // Если пришло сообщение — просто перезагружаем страницу
-                // Либо можно сделать более умное обновление через AJAX
-                console.log('New ticket received! Reloading...');
-                window.location.reload();
+                console.log('Update received');
+                refreshTable(); // Вместо reload()
             });
-        }, function(error) {
-            // Если связь оборвалась — пробуем переподключиться через 5 секунд
-            console.log('STOMP error ' + error);
-            setTimeout(connect, 5000);
         });
     }
 
-    // Запускаем подключение
+    function refreshTable() {
+        // Получаем текущие фильтры из формы, чтобы при обновлении они не слетели
+        const urlParams = new URLSearchParams(window.location.search);
+        const url = '/admin/tickets/fragment?' + urlParams.toString();
+
+        fetch(url)
+            .then(response => response.text())
+            .then(html => {
+                // Заменяем содержимое tbody новым HTML
+                document.getElementById('ticketTableBody').innerHTML = html;
+            })
+            .catch(err => console.warn('Ошибка обновления таблицы:', err));
+    }
+
     connect();
 </script>
 </body>
