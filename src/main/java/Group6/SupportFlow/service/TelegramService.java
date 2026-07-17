@@ -46,10 +46,15 @@ public class TelegramService {
     }
 
     public void notify(Ticket ticket) throws Exception {
-        String defaultText = "Поступило новое обращение №{{id}} от {{mail}}.\nТема {{subject}}.\nСсылка на Jira: {{jiraUri}}";
+        String defaultText = "Поступило новое обращение №{{id}} от {{mail}}.\nТема {{subject}}.\n{{previousAppeal}}Ссылка на Jira: {{jiraUri}}";
 
         String template = settingsService.getSettingValue("telegram_template", defaultText);
         String formattedDate = ticket.getCreatedAt().format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"));
+        String previousAppeal = ticketRepository
+                .findPreviousTicketBySenderEmail(ticket.getSenderEmail(), ticket.getId())
+                .filter(prev -> prev.getAppealId() != null)
+                .map(prev -> "Ранее обращался: №" + prev.getAppealId() + ", тема: " + prev.getSubject() + ".\n")
+                .orElse("");
         String messageText = template
                 .replace("{{id}}", String.valueOf(ticket.getAppealId()))
                 .replace("{{mail}}", ticket.getSenderEmail())
@@ -59,7 +64,8 @@ public class TelegramService {
                 .replace("{{service}}", ticket.getFailedService() != null ? ticket.getFailedService() : "Не указан")
                 .replace("{{jiraUri}}", ticket.getJiraUri() != null ? ticket.getJiraUri() : "#")
                 .replace("{{date}}", formattedDate)
-                .replace("{{messageId}}", ticket.getMessageId());
+                .replace("{{messageId}}", ticket.getMessageId())
+                .replace("{{previousAppeal}}", previousAppeal);
 
 
         TelegramDTO telegramDTO = new TelegramDTO(ticket.getId(), ticket.getAppealId(), ticket.getSenderEmail(), ticket.getSubject(), ticket.getJiraUri(), messageText);

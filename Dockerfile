@@ -8,4 +8,4 @@ RUN mvn clean package
 FROM eclipse-temurin:17-jdk-focal
 WORKDIR /app
 COPY --from=build /app/target/SupportFlow-1.jar app.jar
-ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+ENTRYPOINT ["java", "-Duser.timezone=Europe/Moscow", "-jar", "/app/app.jar"]

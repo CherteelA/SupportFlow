@@ -139,7 +139,7 @@ public class AdminController {
                 </body>
                 </html>
                 """;
-        String defaultText = "Поступило новое обращение №{{id}} от {{mail}}.\nТема {{subject}}.\nСсылка на Jira: {{jiraUri}}";
+        String defaultText = "Поступило новое обращение №{{id}} от {{mail}}.\nТема {{subject}}.\n{{previousAppeal}}Ссылка на Jira: {{jiraUri}}";
 
         String emailTemplate = settingsService.getSettingValue("email_reply_template", defaultHtml);
         String tgTemplate = settingsService.getSettingValue("telegram_template", defaultText);

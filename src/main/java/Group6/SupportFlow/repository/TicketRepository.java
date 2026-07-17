@@ -19,6 +19,14 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
 
     boolean existsByMessageId(String messageId);
 
+    @Query(value = """
+            SELECT * FROM tickets
+            WHERE sender_email = :senderEmail AND id <> :id
+            ORDER BY created_at DESC
+            LIMIT 1
+            """, nativeQuery = true)
+    Optional<Ticket> findPreviousTicketBySenderEmail(@Param("senderEmail") String senderEmail, @Param("id") Long id);
+
     @Query("SELECT t FROM Ticket t WHERE " +
             // Добавляем CAST для каждого параметра, используемого в IS NULL
             "(CAST(:failedService AS string) IS NULL OR t.failedService = :failedService) AND " +
